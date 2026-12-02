@@ -3,3 +3,4 @@
 source("R/acquire_data.R")
 source("R/clean_data.R")
 source("R/eda.R")
+source("R/priors.R")

@@ -1,10 +1,10 @@
-# Download and cache the 2025-26 NBA data used by the project.
+# Download and cache NBA data from 2022-23 through 2025-26
 
 if (!requireNamespace("hoopR", quietly = TRUE)) {
   stop("Install hoopR before running this script.", call. = FALSE)
 }
 
-season <- 2026L
+seasons <- 2025L:2026L
 raw_dir <- file.path("data", "raw")
 dir.create(raw_dir, recursive = TRUE, showWarnings = FALSE)
 
@@ -17,19 +17,27 @@ load_cached <- function(filename, download) {
   }
 
   data <- download()
-  saveRDS(data, path, compress = "xz")
+  saveRDS(data, path, compress = "gzip")
   message("Saved: ", path)
   data
 }
 
-nba_pbp <- load_cached(
-  "nba_pbp_2026.rds",
-  function() hoopR::load_nba_pbp(seasons = season)
-)
+## Download and cache each season individually
+for (season in seasons) {
 
-nba_schedule <- load_cached(
-  "nba_schedule_2026.rds",
-  function() hoopR::load_nba_schedule(seasons = season)
-)
+  nba_pbp <- load_cached(
+    paste0("nba_pbp_", season, ".rds"),
+    function() hoopR::load_nba_pbp(seasons = season)
+  )
+
+  nba_schedule <- load_cached(
+    paste0("nba_schedule_", season, ".rds"),
+    function() hoopR::load_nba_schedule(seasons = season)
+  )
+
+  ## Free memory before bownloading the next season
+  rm(nba_pbp, nba_schedule)
+  gc()
+}
 
 message("Raw data are ready in ", raw_dir, ".")
