@@ -18,26 +18,26 @@ You need Git, R, and either RStudio, Positron, or another editor. The code does 
 
 Because all three group members are repository collaborators, clone the shared repository instead of creating forks:
 
-```bash
+``` bash
 git clone https://github.com/jackson-justice/final_project_stat251.git
 cd final_project_stat251
 ```
 
 Open the cloned folder in Positron, or open `stat251-clutch.Rproj` in RStudio. From the R console, install the two packages once:
 
-```r
+``` r
 install.packages(c("hoopR", "tidyverse"))
 ```
 
 Run the complete analysis from the project root in the R console inside RStudio or Positron:
 
-```r
+``` r
 source("R/run_all.R")
 ```
 
 If `Rscript` is available in your terminal, the equivalent PowerShell or terminal command is:
 
-```powershell
+``` powershell
 Rscript .\R\run_all.R
 ```
 
@@ -47,16 +47,16 @@ The first run downloads the NBA data and may take a few minutes. Later runs reus
 
 To rebuild the proposal PDF, install Quarto and run this command in a terminal:
 
-```bash
+``` bash
 quarto render proposal.qmd
 ```
 
 ## What each script does
 
-1. `R/acquire_data.R` downloads and caches the play-by-play and schedule.
-2. `R/clean_data.R` keeps regular-season field goals and marks clutch attempts.
-3. `R/eda.R` creates the player summary and proposal figures.
-4. `R/run_all.R` runs those three scripts in order.
+1.  `R/acquire_data.R` downloads and caches the play-by-play and schedule.
+2.  `R/clean_data.R` keeps regular-season field goals and marks clutch attempts.
+3.  `R/eda.R` creates the player summary and proposal figures.
+4.  `R/run_all.R` runs those three scripts in order.
 
 Generated data files are ignored by Git because they are large and can be recreated. The figures and proposal PDF should be committed when they change.
 
@@ -64,7 +64,7 @@ Generated data files are ignored by Git because they are large and can be recrea
 
 Use a separate branch for each task. Before starting new work:
 
-```bash
+``` bash
 git switch main
 git pull
 git switch -c your-name-short-task
@@ -74,7 +74,7 @@ Examples are `jackson-update-proposal`, `joe-check-data`, or `brian-add-analysis
 
 After making and testing a change:
 
-```bash
+``` bash
 git add .
 git commit -m "Describe the change"
 git push -u origin your-name-short-task
@@ -84,7 +84,7 @@ Open a pull request on GitHub from the branch into `main`. For analysis changes 
 
 After the pull request is merged:
 
-```bash
+``` bash
 git switch main
 git pull
 git branch -d your-name-short-task
@@ -102,7 +102,7 @@ A teammate who prefers a graphical interface can follow the same workflow with G
 
 ## Project layout
 
-```text
+``` text
 final_project_stat251/
 |-- R/
 |   |-- acquire_data.R
