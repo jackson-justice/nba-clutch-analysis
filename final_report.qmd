@@ -1,0 +1,140 @@
+---
+title: "Who Is Actually Clutch in the NBA?"
+author:
+  - Joe Asay
+  - Brian Taylor
+  - Jackson Justice
+format:
+  pdf:
+    geometry: margin=0.7in
+    fontsize: 11pt
+execute:
+  echo: false
+  warning: false
+  message: false
+---
+
+<!-- From the project root, run R/run_all.R before rendering if the processed data or exploratory figure are missing. -->
+
+```{r}
+#| label: report-setup
+#| include: false
+
+source("R/model.R", local = TRUE)
+source("R/plots.R", local = TRUE)
+
+sample_counts <- readRDS("data/processed/nba_shots_2026_classified.rds") |>
+  filter(
+    season == 2026L,
+    !is.na(clutch),
+    !is.na(made),
+    points_attempted %in% c(2L, 3L)
+  ) |>
+  summarize(
+    games = n_distinct(game_id),
+    attempts = n(),
+    clutch_attempts = sum(clutch)
+  )
+
+prior_means <- plot_draws |>
+  filter(distribution == "Prior") |>
+  group_by(player_label) |>
+  summarize(prior_mean = mean(delta_pp), .groups = "drop")
+
+player_table <- selected_players |>
+  left_join(prior_means, by = "player_label") |>
+  transmute(
+    Player = player_name,
+    Attempts = clutch_fga,
+    `Prior mean` = sprintf("%+.2f", prior_mean),
+    `Posterior mean` = sprintf("%+.2f", 100 * delta_mean),
+    `95% credible interval` = sprintf("[%+.2f, %+.2f]", 100 * ci_lower, 100 * ci_upper)
+  )
+
+bane <- selected_players |>
+  filter(player_name == "Desmond Bane")
+
+league <- fit$league
+```
+
+# Introduction
+
+How does an NBA player's shooting efficiency in clutch situations compare with their own non-clutch shooting efficiency? As basketball and NBA fans, we were interested in the Clutch Player of the Year award and wanted to see who is actually clutch. Comparing players with their own shooting gives us a way to see whether their efficiency differs in those situations. We define a clutch attempt as a shot in the last five minutes of the fourth quarter or overtime when the pre-shot score margin is five points or fewer. We use effective field-goal percentage (eFG%) because it better captures shooting efficiency than traditional field-goal percentage by giving made three-pointers 1.5 times the weight of made two-pointers.
+
+# Data
+
+We loaded [ESPN NBA play-by-play and schedules through hoopR](https://hoopr.sportsdataverse.org/reference/load_nba_pbp.html#source). We kept two- and three-point field-goal attempts from completed standard regular-season games and classified each shot using the game clock and pre-shot margin. We used 2024-25 to construct the priors and 2025-26 to fit the likelihood. The 2025-26 records include `r format(sample_counts$attempts, big.mark = ",")` field-goal attempts across `r format(sample_counts$games, big.mark = ",")` games, including `r format(sample_counts$clutch_attempts, big.mark = ",")` clutch attempts. The fitted player summary includes `r nrow(fit$players)` players with at least one clutch attempt. The exploratory plot shows the spread in raw clutch-minus-non-clutch eFG% differences, especially among players with few clutch attempts (@fig-observed).
+
+# Methods
+
+The observational unit is a field-goal attempt. For each player and situation, we modeled the number of three-point attempts given total attempts, and the number of makes given attempts of each shot type, with binomial likelihoods. These counts let us distinguish shot selection from shooting accuracy. The model treats shots as independent given the player's situation-specific probabilities. Dependence among shots in the same game could make the credible intervals too narrow.
+
+We used separate Beta priors for two-point accuracy, three-point accuracy, and three-point attempt probability. We used only one historical season to limit the information entering the priors, rather than using full careers that would span different numbers of seasons for different players. Historical accuracy priors were fitted by matching the observed make proportion and its estimated sampling variance. The attempt-probability prior used the historical three- and two-point attempt counts plus one each. For rookies without 2024-25 NBA shooting data, we used uniform Beta(1,1) priors for all three probabilities. We considered college data but did not use it because of the differences between college and NBA basketball. Instead, rookies' priors were updated using only their 2025-26 NBA data. We also used uniform accuracy priors for historical categories with no attempts, all makes, or all misses.
+
+If $q_3$ is the three-point attempt probability and $p_2$ and $p_3$ are the two- and three-point make probabilities, then $\mathrm{eFG}=(1-q_3)p_2+1.5q_3p_3$. We used 10,000 prior and posterior draws to compute each player's clutch eFG% minus their non-clutch eFG%, $\Delta_i$. We report 95% equal-tailed credible intervals and estimate posterior probabilities using the fraction of draws that meet the stated condition.
+
+# Results
+
+To illustrate how 2025-26 shots updated priors based on the previous season, we chose three returning players with different posterior estimates. Derrick White's estimated clutch-minus-non-clutch eFG% difference was positive, Shai Gilgeous-Alexander's was close to zero, and Desmond Bane's was negative (@tbl-player-estimates and @fig-updating). Gilgeous-Alexander had the most clutch attempts in the sample, and his posterior narrowed around a difference close to zero.
+
+```{r}
+#| label: tbl-player-estimates
+#| tbl-cap: "Prior and posterior estimates of clutch-minus-non-clutch eFG% in percentage points. Attempts are clutch field-goal attempts. Intervals summarize the posterior."
+
+knitr::kable(player_table, align = "lrrrr")
+```
+
+White and Gilgeous-Alexander's 95% credible intervals both included zero. Given the model, prior, and observed shots, 95% of Bane's posterior distribution lies between `r sprintf("%.1f and %.1f", 100 * bane$ci_lower, 100 * bane$ci_upper)` percentage points. About `r sprintf("%.1f%%", 100 * bane$p_delta_neg)` of his posterior draws were below zero, indicating that his clutch eFG% was likely lower than his non-clutch eFG%.
+
+Across fitted players, the clutch-attempt-weighted average difference was `r sprintf("%.2f", 100 * league$delta_mean)` percentage points, with a 95% credible interval of `r sprintf("[%.2f, %.2f]", 100 * league$ci_lower, 100 * league$ci_upper)`. About `r sprintf("%.0f%%", 100 * league$p_in_rope)` of the posterior draws for that weighted average fell within two percentage points of zero.
+
+# Discussion
+
+The weighted average suggests lower shooting efficiency in clutch situations, and the three player comparisons show that the size and uncertainty of the difference can vary. These comparisons describe the shots players took. Defensive pressure, shot location, and time remaining on the shot clock may differ between situations. A follow-up could account for shot location and defensive pressure and use multiple seasons to see whether individual differences persist.
+
+\clearpage
+
+# Figures
+
+![Observed clutch-minus-non-clutch eFG% against clutch attempt count. Each point represents a player with attempts in both situations.](figures/attempts_vs_difference.png){#fig-observed width="75%" fig-pos="H"}
+
+![Prior and posterior distributions of clutch-minus-non-clutch eFG% for three returning players. The vertical line marks equal shooting efficiency in both situations.](figures/prior_posterior_comparison.png){#fig-updating width="84%" fig-pos="H"}
+
+\clearpage
+
+# Appendix
+
+Run the following from the project root in R with `hoopR` and `tidyverse` installed. The first script downloads and caches the source data, cleans it, produces the exploratory figures, constructs the priors, and fits the model. The second script generates the prior/posterior figure. To regenerate the report PDF, run `quarto render final_report.qmd` from the project root with Quarto and a LaTeX distribution installed.
+
+``` r
+source("R/run_all.R")
+source("R/plots.R")
+```
+
+\begingroup
+\small
+
+```{r}
+#| label: appendix-code
+#| output: asis
+
+report_scripts <- file.path("R", c(
+  "run_all.R",
+  "acquire_data.R",
+  "clean_data.R",
+  "eda.R",
+  "priors.R",
+  "model.R",
+  "plots.R"
+))
+
+for (script in report_scripts) {
+  code <- paste(readLines(script, warn = FALSE), collapse = "\n")
+  cat("\n\n## `", script, "`\n\n```r\n", code, "\n```\n\n", sep = "")
+}
+
+report_code <- paste(knitr::knit_code$get("report-setup"), collapse = "\n")
+cat("\n\n## Report summaries\n\n```r\n", report_code, "\n```\n\n", sep = "")
+```
+
+\endgroup
